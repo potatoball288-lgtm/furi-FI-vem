@@ -1,0 +1,44 @@
+name: build
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch: {}
+
+jobs:
+  build:
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: FiveMExternal
+    steps:
+      - name: Repo'yu indir
+        uses: actions/checkout@v4
+
+      - name: ImGui'yi indir
+        shell: pwsh
+        run: |
+          git clone --depth 1 https://github.com/ocornut/imgui.git third_party/imgui
+
+      - name: nlohmann/json indir (tek dosya, pinli surum)
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path third_party/nlohmann
+          Invoke-WebRequest -Uri "https://github.com/nlohmann/json/releases/download/v3.11.3/json.hpp" -OutFile "third_party/nlohmann/json.hpp"
+
+      - name: CMake konfigure et
+        run: cmake -S . -B build -G "Visual Studio 17 2022" -A x64
+
+      - name: Derle (Release)
+        run: cmake --build build --config Release
+
+      - name: Birim testlerini calistir
+        run: .\build\Release\furi_tests.exe
+
+      - name: Derlenen dosyalari yukle
+        uses: actions/upload-artifact@v4
+        with:
+          name: furi-windows-x64
+          path: |
+            FiveMExternal/build/Release/furi.exe
+            FiveMExternal/build/Release/furi_tests.exe
